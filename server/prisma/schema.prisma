@@ -1,0 +1,88 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             Int             @id @default(autoincrement())
+  email          String          @unique
+  password       String
+  name           String?
+  role           String          @default("USER") // ADMIN, USER
+  avatarUrl      String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  
+  projectsOwned  Project[]       @relation("ProjectOwner")
+  memberships    ProjectMember[]
+  tasksAssigned  Task[]          @relation("TaskAssignee")
+  tasksReported  Task[]          @relation("TaskReporter")
+}
+
+model Project {
+  id          Int             @id @default(autoincrement())
+  name        String
+  description String?
+  startDate   DateTime?
+  endDate     DateTime?
+  status      String          @default("ACTIVE")
+  ownerId     Int
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  owner       User            @relation("ProjectOwner", fields: [ownerId], references: [id])
+  members     ProjectMember[]
+  columns     Column[]
+  tasks       Task[]
+}
+
+model ProjectMember {
+  projectId   Int
+  userId      Int
+  role        String          @default("MEMBER") // PM, MEMBER, VIEWER
+  joinedAt    DateTime        @default(now())
+
+  project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+}
+
+model Column {
+  id        Int      @id @default(autoincrement())
+  projectId Int
+  name      String
+  position  Int
+  type      String   @default("CUSTOM") // TODO, DOING, DONE
+  
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks     Task[]
+}
+
+model Task {
+  id             Int       @id @default(autoincrement())
+  projectId      Int
+  columnId       Int?
+  title          String
+  description    String?
+  priority       String    @default("MEDIUM")
+  startDate      DateTime?
+  dueDate        DateTime?
+  estimation     Float?
+  assigneeId     Int?
+  reporterId     Int
+  parentTaskId   Int?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  project        Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  column         Column?   @relation(fields: [columnId], references: [id])
+  assignee       User?     @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  reporter       User      @relation("TaskReporter", fields: [reporterId], references: [id])
+  parentTask     Task?     @relation("SubTasks", fields: [parentTaskId], references: [id])
+  subTasks       Task[]    @relation("SubTasks")
+}
